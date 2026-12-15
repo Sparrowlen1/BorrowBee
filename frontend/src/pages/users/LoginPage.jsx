@@ -7,26 +7,34 @@ import { Percent, Clock, ShieldCheck } from "lucide-react";
 export default function LoginPage({ isLanding = false }) {
   const navigate = useNavigate();
   const { signIn } = useUserAuth();
-  
-  const [idNumber, setIdNumber] = useState("");
-  const [pin, setPin] = useState("");
-  const [showPin, setShowPin] = useState(false);
-  const [err, setErr] = useState("");
 
-  function submit(e) {
+  const [idNumber, setIdNumber] = useState("");
+  const [pin, setPin]           = useState("");
+  const [showPin, setShowPin]   = useState(false);
+  const [err, setErr]           = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  async function submit(e) {
     e.preventDefault();
+    if (submitting) return;
     if (!idNumber.trim() || !pin) return setErr("Enter your ID number and PIN.");
+
     setErr("");
-    // Mock authentication
-    signIn({ idNumber, name: "Amina Wanjiru" });
-    // This sends them to the UserLayout, which renders HomeRedirect -> ActiveLoanPage (Dashboard)
-    if (!isLanding) navigate("/app", { replace: true });
+    setSubmitting(true);
+    try {
+      await signIn(idNumber.trim(), pin);
+      if (!isLanding) navigate("/app", { replace: true });
+    } catch (e2) {
+      setErr(e2.message || "Sign in failed. Check your ID number and PIN.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   const features = [
-    { icon: Percent, text: "Flat interest, shown before you apply" },
-    { icon: Clock, text: "30 days to repay, with automatic reminders" },
-    { icon: ShieldCheck, text: "Sign your agreement right in the app" }
+    { icon: Percent,     text: "Flat interest, shown before you apply" },
+    { icon: Clock,       text: "30 days to repay, with automatic reminders" },
+    { icon: ShieldCheck, text: "Sign your agreement right in the app" },
   ];
 
   const formContent = (
@@ -40,11 +48,13 @@ export default function LoginPage({ isLanding = false }) {
         <div>
           <label className="text-xs font-semibold block mb-2">ID number</label>
           <input
-            className="w-full h-12 rounded-xl border border-white/20 bg-[#0A1A17] px-4 text-sm text-white placeholder-white/30 focus:outline-none focus:border-brand-accent transition"
+            className="w-full h-12 rounded-xl border border-white/20 bg-[#0A1A17] px-4 text-sm text-white placeholder-white/30 focus:outline-none focus:border-brand-accent transition disabled:opacity-60"
             inputMode="numeric"
             placeholder="e.g. 12345678"
             value={idNumber}
             onChange={(e) => setIdNumber(e.target.value)}
+            disabled={submitting}
+            autoComplete="username"
           />
         </div>
 
@@ -52,16 +62,19 @@ export default function LoginPage({ isLanding = false }) {
           <label className="text-xs font-semibold block mb-2">PIN</label>
           <div className="relative">
             <input
-              className="w-full h-12 rounded-xl border border-white/20 bg-[#0A1A17] px-4 text-sm text-white placeholder-white/30 focus:outline-none focus:border-brand-accent transition pr-16"
+              className="w-full h-12 rounded-xl border border-white/20 bg-[#0A1A17] px-4 text-sm text-white placeholder-white/30 focus:outline-none focus:border-brand-accent transition pr-16 disabled:opacity-60"
               type={showPin ? "text" : "password"}
               placeholder="Your PIN"
               value={pin}
               onChange={(e) => setPin(e.target.value)}
+              disabled={submitting}
+              autoComplete="current-password"
             />
-            <button 
-              type="button" 
+            <button
+              type="button"
               onClick={() => setShowPin(!showPin)}
               className="absolute right-3 top-3 text-xs font-bold text-brand-secondary hover:text-white transition"
+              tabIndex={-1}
             >
               {showPin ? "Hide" : "Show"}
             </button>
@@ -73,24 +86,40 @@ export default function LoginPage({ isLanding = false }) {
             <input type="checkbox" defaultChecked className="w-4 h-4 accent-brand-secondary rounded" />
             Remember me
           </label>
-          <button type="button" className="text-brand-secondary font-semibold hover:underline" onClick={() => alert("Reset link sent (demo).")}>
+          <button
+            type="button"
+            className="text-brand-secondary font-semibold hover:underline"
+            onClick={() => alert("Contact support to reset your PIN.")}
+          >
             Forgot PIN?
           </button>
         </div>
 
         {err && <p className="text-red-400 text-sm font-semibold">{err}</p>}
 
-        <button type="submit" className="w-full h-[52px] rounded-xl bg-brand-accent text-brand-ink font-extrabold text-base mt-2 hover:bg-yellow-400 transition">
-          Sign in
+        <button
+          type="submit"
+          disabled={submitting}
+          className="w-full h-[52px] rounded-xl bg-brand-accent text-brand-ink font-extrabold text-base mt-2 hover:bg-yellow-400 transition disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          {submitting ? "Signing in…" : "Sign in"}
         </button>
-        
-        <button type="button" className="w-full h-[52px] rounded-xl border border-brand-secondary text-brand-secondary font-extrabold text-base hover:bg-brand-secondary/10 transition">
+
+        <button
+          type="button"
+          disabled={submitting}
+          className="w-full h-[52px] rounded-xl border border-brand-secondary text-brand-secondary font-extrabold text-base hover:bg-brand-secondary/10 transition disabled:opacity-60"
+          onClick={() => alert("Fingerprint sign-in is coming soon.")}
+        >
           Use fingerprint
         </button>
       </form>
 
       <p className="text-center text-sm text-white/60 mt-2">
-        New to BorrowBee? <Link to="/register" className="text-brand-secondary font-extrabold hover:underline">Create an account</Link>
+        New to BorrowBee?{" "}
+        <Link to="/register" className="text-brand-secondary font-extrabold hover:underline">
+          Create an account
+        </Link>
       </p>
     </div>
   );
