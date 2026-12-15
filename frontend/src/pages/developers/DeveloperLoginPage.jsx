@@ -1,56 +1,44 @@
-import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
-  Lock,
-  Timer,
-  ShieldCheck,
-  Eye,
-  EyeOff,
-  Mail,
-  KeyRound,
-} from 'lucide-react';
-import BeeLogo from '../../components/BeeLogo';
-import { useToast } from '../../context/ToastContext';
-import { useDeveloperAuth } from '../../auth/DeveloperAuthContext';
-import { PASSCODE } from '../../utils/constants';
+  Lock, Timer, ShieldCheck, Eye, EyeOff, Mail, KeyRound,
+} from "lucide-react";
+import BeeLogo from "../../components/BeeLogo";
+import { useToast } from "../../context/ToastContext";
+import { useDeveloperAuth } from "../../auth/DeveloperAuthContext";
 
 const LOCK_SECONDS = 300; // 5:00
 
-// Shared class strings — keeps JSX readable and consistent.
 const clsInput =
-  'w-full h-12 rounded-xl border border-white/45 bg-white/5 text-white px-3.5 text-[15px] placeholder:text-[#8DA9A3]';
-const clsLabel = 'block text-[13px] font-semibold mb-1.5';
+  "w-full h-12 rounded-xl border border-white/45 bg-white/5 text-white px-3.5 text-[15px] placeholder:text-[#8DA9A3] disabled:opacity-60";
+const clsLabel = "block text-[13px] font-semibold mb-1.5";
 const clsBtn =
-  'min-h-12 rounded-2xl bg-[#FFB300] text-[#0F172A] font-extrabold text-[15px] px-5 inline-flex items-center justify-center gap-2 hover:brightness-105 disabled:opacity-60 disabled:cursor-not-allowed transition';
+  "min-h-12 rounded-2xl bg-[#FFB300] text-[#0F172A] font-extrabold text-[15px] px-5 inline-flex items-center justify-center gap-2 hover:brightness-105 disabled:opacity-60 disabled:cursor-not-allowed transition";
 const clsLink =
-  'text-[#7FF0DC] font-semibold bg-transparent border-0 p-0 text-[13px] cursor-pointer inline-flex items-center disabled:text-[#A9C4BE] disabled:cursor-default';
+  "text-[#7FF0DC] font-semibold bg-transparent border-0 p-0 text-[13px] cursor-pointer inline-flex items-center disabled:text-[#A9C4BE] disabled:cursor-default";
 
 export default function DeveloperLoginPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const { login, isAuthenticated } = useDeveloperAuth();
 
-  // Already signed in? Bounce to the dashboard.
   useEffect(() => {
-    if (isAuthenticated) navigate('/admin/dashboard', { replace: true });
+    if (isAuthenticated) navigate("/admin/dashboard", { replace: true });
   }, [isAuthenticated, navigate]);
 
-  // ---- Form state ----
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail]           = useState("");
+  const [password, setPassword]     = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [remember, setRemember] = useState(false);
-  const [error, setError] = useState('');
+  const [remember, setRemember]     = useState(false);
+  const [error, setError]           = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  // ---- Lockout ----
-  const [fails, setFails] = useState(0);
-  const [lockedFor, setLockedFor] = useState(0);
+  const [fails, setFails]           = useState(0);
+  const [lockedFor, setLockedFor]   = useState(0);
 
   const lockTimerRef = useRef(null);
-  const passwordRef = useRef(null);
+  const passwordRef  = useRef(null);
 
-  // Lockout ticker
   useEffect(() => {
     if (lockedFor <= 0) return;
     clearInterval(lockTimerRef.current);
@@ -59,7 +47,7 @@ export default function DeveloperLoginPage() {
         if (s <= 1) {
           clearInterval(lockTimerRef.current);
           setFails(0);
-          setError('');
+          setError("");
           return 0;
         }
         return s - 1;
@@ -69,54 +57,50 @@ export default function DeveloperLoginPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lockedFor > 0]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (submitting || lockedFor > 0) return;
 
     const em = email.trim();
     if (!/^\S+@\S+\.\S+$/.test(em)) {
-      setError('Enter the email you use for BorrowBee.');
+      setError("Enter the email you use for BorrowBee.");
       return;
     }
     if (!password) {
-      setError('Enter your access code.');
+      setError("Enter your password.");
       return;
     }
 
-    setError('');
+    setError("");
+    setSubmitting(true);
 
-    // Single-step auth: password is compared against PASSCODE.
-    // When the backend is ready, this becomes:
-    //   await login({ email, password });
-    // and the context will POST to /auth/dev/login instead of comparing locally.
-    const ok = login({ passcode: password, email: em, remember });
-
-    if (!ok) {
+    try {
+      await login(em, password);
+      toast("Signed in.");
+      navigate("/admin/dashboard", { replace: true });
+    } catch (err) {
       const nextFails = fails + 1;
       setFails(nextFails);
-      setPassword('');
+      setPassword("");
 
       if (nextFails >= 3) {
-        setError('');
+        setError("");
         setLockedFor(LOCK_SECONDS);
-        toast('Too many wrong codes. Locked for 5:00.');
+        toast("Too many wrong attempts. Locked for 5:00.");
       } else {
         const left = 3 - nextFails;
         setError(
-          `That code is not right. ${left} attempt${left === 1 ? '' : 's'} left.`
+          `${err.message || "Sign in failed"}. ${left} attempt${left === 1 ? "" : "s"} left.`
         );
       }
       setTimeout(() => passwordRef.current?.focus(), 20);
-      return;
+    } finally {
+      setSubmitting(false);
     }
-
-    setSubmitting(true);
-    toast('Signed in.');
-    navigate('/admin/dashboard', { replace: true });
   };
 
   const fmtLock = (s) =>
-    `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
   return (
     <main className="grid grid-cols-1 md:grid-cols-[1.05fr_1fr] min-h-screen bg-[#04120F] text-[#F0FDF4] font-sans">
@@ -154,9 +138,9 @@ export default function DeveloperLoginPage() {
 
         <div className="flex flex-col gap-3 text-sm">
           {[
-            { Icon: KeyRound, text: 'Private access code, rotated by the lender' },
-            { Icon: Timer, text: 'Locks itself after 5 minutes of no activity' },
-            { Icon: ShieldCheck, text: 'Every approval and payment is recorded' },
+            { Icon: KeyRound,    text: "Private access, rotated by the lender" },
+            { Icon: Timer,       text: "Locks itself after 5 minutes of no activity" },
+            { Icon: ShieldCheck, text: "Every approval and payment is recorded" },
           ].map(({ Icon, text }) => (
             <div key={text} className="flex items-center gap-3">
               <span className="shrink-0 w-[30px] h-[33px] bg-[#FFB300] grid place-items-center text-[#0F172A] [clip-path:polygon(50%_0,100%_25%,100%_75%,50%_100%,0_75%,0_25%)]">
@@ -201,33 +185,33 @@ export default function DeveloperLoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className={`${clsInput} pl-10`}
-                  disabled={lockedFor > 0}
+                  disabled={lockedFor > 0 || submitting}
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="password" className={clsLabel}>Access code</label>
+              <label htmlFor="password" className={clsLabel}>Password</label>
               <div className="relative">
                 <input
                   id="password"
                   ref={passwordRef}
-                  type={showPassword ? 'text' : 'password'}
+                  type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
-                  placeholder="Your access code"
+                  placeholder="Your password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className={`${clsInput} pr-[74px]`}
-                  disabled={lockedFor > 0}
+                  disabled={lockedFor > 0 || submitting}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? 'Hide access code' : 'Show access code'}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                   className="absolute right-1.5 top-1.5 h-9 bg-transparent text-[#7FF0DC] font-bold text-[13px] px-2.5 inline-flex items-center gap-1"
                 >
                   {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
-                  {showPassword ? 'Hide' : 'Show'}
+                  {showPassword ? "Hide" : "Show"}
                 </button>
               </div>
             </div>
@@ -245,11 +229,11 @@ export default function DeveloperLoginPage() {
               <button
                 type="button"
                 onClick={() =>
-                  toast('Contact the lender directly to reset your access code.')
+                  toast("Contact the lender directly to reset your password.")
                 }
                 className={clsLink}
               >
-                Forgot access code?
+                Forgot password?
               </button>
             </div>
 
@@ -262,23 +246,15 @@ export default function DeveloperLoginPage() {
               disabled={submitting || lockedFor > 0}
               className={clsBtn}
             >
-              {submitting ? 'Signing in…' : 'Sign in'}
+              {submitting ? "Signing in…" : "Sign in"}
             </button>
-
-            {/* Dev-only hint showing the current access code */}
-            {import.meta.env.DEV && (
-              <p className="text-[#A9C4BE] text-[13px]">
-                Dev access code: <b className="text-white">{PASSCODE}</b>{' '}
-                (remove this hint in production).
-              </p>
-            )}
 
             {lockedFor > 0 && (
               <div
                 role="alert"
                 className="bg-[rgba(255,179,0,0.12)] border border-[rgba(255,179,0,0.4)] rounded-xl px-3 py-2.5 text-[13px]"
               >
-                Too many wrong codes. Sign-in is locked for {fmtLock(lockedFor)}.
+                Too many wrong attempts. Sign-in is locked for {fmtLock(lockedFor)}.
               </div>
             )}
           </form>

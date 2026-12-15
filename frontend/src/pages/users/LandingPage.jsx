@@ -1,53 +1,88 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Navigate, Link } from "react-router-dom";
 import { useUserAuth } from "../../auth/UserAuthContext";
 import { K } from "../../utils/constants";
 import PhoneShell from "../../components/PhoneShell";
-import RegisterPage from "./RegisterPage"; 
-import { 
-  Clock, 
-  Percent, 
-  ShieldCheck, 
-  RefreshCw, 
-  UserPlus, 
-  FileSignature, 
-  CheckCircle2, 
+import RegisterPage from "./RegisterPage";
+import {
+  Clock,
+  Percent,
+  ShieldCheck,
+  RefreshCw,
+  UserPlus,
+  FileSignature,
+  CheckCircle2,
   Banknote,
   TrendingUp,
   Zap,
   Smartphone,
   Award,
-  PlayCircle
+  PlayCircle,
+  X,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 
 export default function LandingPage() {
   const { borrower } = useUserAuth();
   const [amount, setAmount] = useState(5000);
 
+  // ---- Video modal state ----
+  const [videoOpen, setVideoOpen]     = useState(false);
+  const [modalMuted, setModalMuted]   = useState(true);
+  const modalVideoRef                 = useRef(null);
+
+  // Sync mute state onto the <video> element. React's `muted` prop is a
+  // known gotcha (it doesn't reliably update after mount), so we set it
+  // via the ref — this works every time.
+  useEffect(() => {
+    if (modalVideoRef.current) modalVideoRef.current.muted = modalMuted;
+  }, [modalMuted, videoOpen]);
+
+  // While the modal is open: lock body scroll + close on Escape.
+  useEffect(() => {
+    if (!videoOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e) => {
+      if (e.key === "Escape") setVideoOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [videoOpen]);
+
+  // Reset to muted each time the modal reopens (safe autoplay).
+  useEffect(() => {
+    if (videoOpen) setModalMuted(true);
+  }, [videoOpen]);
+
   // If the user is already signed in, skip the landing page and send them to their dashboard
   if (borrower) {
-    return <Navigate to="/app" replace />; 
+    return <Navigate to="/app" replace />;
   }
 
   const features = [
     { icon: Clock, label: "Fast approval", desc: "Your request reaches the lender instantly." },
     { icon: Percent, label: "Flat interest", desc: "See your total before you apply." },
     { icon: ShieldCheck, label: "Guarantor-backed", desc: "Sign and upload right in the app." },
-    { icon: RefreshCw, label: "Live updates", desc: "Status and reminders update automatically." }
+    { icon: RefreshCw, label: "Live updates", desc: "Status and reminders update automatically." },
   ];
 
   const steps = [
     { icon: UserPlus, title: "1. Sign Up", desc: "Enter your name, ID number and phone number to create a secure account." },
     { icon: FileSignature, title: "2. Apply & Sign", desc: "Choose your amount, download the agreement, and add your guarantor's details." },
     { icon: CheckCircle2, title: "3. 30-Min Review", desc: "Your lender reviews the request. You get a notification the moment it's approved." },
-    { icon: Banknote, title: "4. Get Paid", desc: "Confirm your M-Pesa number and receive the cash directly to your phone." }
+    { icon: Banknote, title: "4. Get Paid", desc: "Confirm your M-Pesa number and receive the cash directly to your phone." },
   ];
 
   const futureFeatures = [
     { icon: TrendingUp, title: "Higher Limits", desc: "Build your credit score and unlock limits up to KES 50,000." },
     { icon: Zap, title: "Instant Payouts", desc: "Direct M-Pesa STK Push integration for zero-second disbursements." },
     { icon: Smartphone, title: "Flexible Repayment", desc: "Pay back in convenient 3, 6, or 12-month installments." },
-    { icon: Award, title: "Credit Building", desc: "We report your positive repayment history to CRB to help you build a better financial future." }
+    { icon: Award, title: "Credit Building", desc: "We report your positive repayment history to CRB to help you build a better financial future." },
   ];
 
   return (
@@ -75,7 +110,6 @@ export default function LandingPage() {
 
       {/* Main Hero Section */}
       <main className="relative z-10 max-w-[1180px] mx-auto px-8 py-12 grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr] gap-12 items-start w-full">
-        
         {/* Left Side: Marketing & Slider */}
         <div className="flex flex-col gap-6" id="home">
           <div>
@@ -83,12 +117,12 @@ export default function LandingPage() {
               Loans up to KES 5,000 · 15% flat · 30 days
             </span>
           </div>
-          
+
           <h1 className="text-[clamp(38px,5vw,66px)] leading-[1.04] font-semibold tracking-tight">
             Quick cash. Clear terms. <br />
             <span className="text-brand-accent">Approved in 30 minutes.</span>
           </h1>
-          
+
           <p className="text-[#B7CFC9] max-w-[520px] text-base leading-relaxed">
             Sign up with your ID, sign the agreement and get paid to your phone. No hidden fees, and every update arrives automatically.
           </p>
@@ -117,7 +151,7 @@ export default function LandingPage() {
             <div className="text-[44px] font-extrabold leading-none text-brand-primary">
               {K(amount)}
             </div>
-            <input 
+            <input
               type="range" min="500" max="5000" step="500" value={amount}
               onChange={(e) => setAmount(Number(e.target.value))}
               className="w-full accent-brand-secondary h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer mt-2"
@@ -135,14 +169,13 @@ export default function LandingPage() {
         {/* Right Side: Phone Mockup embedding the Register Page */}
         <div id="app" className="flex flex-col items-center lg:items-end w-full">
           <div className="w-full max-w-[390px]">
-             <PhoneShell>
-               {/* isLanding={true} ensures it fits perfectly inside the phone layout */}
-               <RegisterPage isLanding={true} />
-             </PhoneShell>
-             <div className="text-center text-xs text-[#9FE8D8] font-semibold mt-4 flex items-center justify-center gap-2">
-               <span className="w-2 h-2 rounded-full bg-brand-secondary animate-pulse"></span>
-               Live interactive prototype
-             </div>
+            <PhoneShell>
+              <RegisterPage isLanding={true} />
+            </PhoneShell>
+            <div className="text-center text-xs text-[#9FE8D8] font-semibold mt-4 flex items-center justify-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-brand-secondary animate-pulse"></span>
+              Live interactive prototype
+            </div>
           </div>
         </div>
       </main>
@@ -184,33 +217,42 @@ export default function LandingPage() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-          
-          {/* Left Column: Live Video Preview */}
+          {/* Left Column: Live Video Preview (clickable → opens modal) */}
           <div className="relative rounded-3xl overflow-hidden border border-white/20 shadow-[0_0_50px_rgba(0,191,165,0.15)] group bg-brand-primary/20 aspect-video">
-            <div className="absolute top-4 left-4 z-20 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-full flex items-center gap-2 border border-white/10">
+            <div className="absolute top-4 left-4 z-20 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-full flex items-center gap-2 border border-white/10 pointer-events-none">
               <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
               <span className="text-xs font-bold text-white uppercase tracking-wider">Live Preview</span>
             </div>
-            
-            <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none opacity-50 group-hover:opacity-100 transition-opacity">
-              <PlayCircle size={64} className="text-white/80" />
-            </div>
+
+            {/* Clickable overlay → opens the modal */}
+            <button
+              type="button"
+              onClick={() => setVideoOpen(true)}
+              aria-label="Play BorrowBee v2.0 preview video"
+              className="absolute inset-0 z-10 flex items-center justify-center cursor-pointer bg-transparent border-0 p-0"
+            >
+              <PlayCircle
+                size={64}
+                className="text-white/80 opacity-60 group-hover:opacity-100 transition-opacity drop-shadow-[0_4px_20px_rgba(0,0,0,0.6)]"
+              />
+            </button>
 
             <video
               autoPlay
               loop
               muted
               playsInline
-              className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity duration-500"
+              className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
             >
-              <source src="https://assets.mixkit.co/videos/preview/mixkit-hands-holding-a-smartphone-with-a-blank-screen-43122-large.mp4" type="video/mp4" />
+              <source src="borrowbee2.mp4" type="video/mp4" />
               Your browser does not support the video tag.
             </video>
-            
+
             <div className="absolute inset-0 bg-gradient-to-t from-[#04120F]/90 via-transparent to-transparent pointer-events-none"></div>
-            
-            <div className="absolute bottom-4 left-4 right-4 z-20">
+
+            <div className="absolute bottom-4 left-4 right-4 z-20 pointer-events-none">
               <p className="text-sm font-bold text-white">BorrowBee v2.0 is coming soon</p>
+              <p className="text-xs text-white/70 mt-1">Click to play with sound</p>
             </div>
           </div>
 
@@ -237,7 +279,6 @@ export default function LandingPage() {
       {/* Footer */}
       <footer className="relative z-10 border-t border-white/10 bg-[#020a08] mt-auto">
         <div className="max-w-[1180px] mx-auto px-8 py-12 flex flex-col md:flex-row justify-between gap-8">
-          
           {/* Brand Column */}
           <div className="flex flex-col gap-3 max-w-xs">
             <div className="flex items-center gap-3">
@@ -280,6 +321,62 @@ export default function LandingPage() {
           </div>
         </div>
       </footer>
+
+      {/* ================== VIDEO MODAL ================== */}
+      {videoOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="BorrowBee v2.0 preview video"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/85 backdrop-blur-sm"
+          onClick={() => setVideoOpen(false)}
+        >
+          <div
+            className="relative w-full max-w-5xl aspect-video bg-black rounded-3xl overflow-hidden border border-white/20 shadow-[0_20px_80px_rgba(0,0,0,0.7)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Video with native controls (includes volume) */}
+            <video
+              ref={modalVideoRef}
+              autoPlay
+              controls
+              playsInline
+              className="w-full h-full bg-black"
+            >
+              <source src="borrowbee2.mp4" type="video/mp4" />
+              Your browser does not support the video tag.
+            </video>
+
+            {/* Prominent mute/unmute toggle (top-left) */}
+            <button
+              type="button"
+              onClick={() => setModalMuted((m) => !m)}
+              aria-label={modalMuted ? "Unmute video" : "Mute video"}
+              className="absolute top-4 left-4 z-10 h-10 px-3 rounded-full bg-black/70 hover:bg-black/90 backdrop-blur text-white text-xs font-bold inline-flex items-center gap-2 transition"
+            >
+              {modalMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+              {modalMuted ? "Unmute" : "Mute"}
+            </button>
+
+            {/* Close button (top-right) */}
+            <button
+              type="button"
+              onClick={() => setVideoOpen(false)}
+              aria-label="Close video"
+              className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-black/70 hover:bg-black/90 backdrop-blur text-white inline-flex items-center justify-center transition"
+            >
+              <X size={18} />
+            </button>
+
+            {/* Bottom caption */}
+            <div className="absolute bottom-4 left-4 right-4 z-10 pointer-events-none">
+              <p className="text-sm font-bold text-white drop-shadow-lg">
+                BorrowBee v2.0 — coming soon
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
