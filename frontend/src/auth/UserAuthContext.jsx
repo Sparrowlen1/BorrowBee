@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { apiFetch } from "../utils/api";
+import { apiFetch, clearDevTokens } from "../utils/api";
 
 const UserAuthContext = createContext(null);
 
@@ -19,9 +19,11 @@ export function UserAuthProvider({ children }) {
     return () => { alive = false; };
   }, []);
 
-  // `identifier` is either an email or an ID number.
-  // If it contains "@" we send it as `email`; otherwise as `id_number`.
   const signIn = useCallback(async (identifier, password) => {
+    // Switching to borrower in this tab → clear any developer session.
+    // Without this, apiFetch would still add Bearer on every request.
+    clearDevTokens();
+
     const id = (identifier || "").trim();
     const body = id.includes("@")
       ? { email: id, password }
@@ -31,6 +33,7 @@ export function UserAuthProvider({ children }) {
       method: "POST",
       body: JSON.stringify(body),
     });
+
     if (data.user?.role !== "borrower") {
       await apiFetch("/api/auth/logout", { method: "POST" }).catch(() => {});
       throw new Error("This is not a borrower account");

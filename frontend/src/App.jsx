@@ -7,6 +7,7 @@ import { ToastProvider } from "./context/ToastContext";
 import LandingPage from "./pages/users/LandingPage";
 import LoginPage from "./pages/users/LoginPage";
 import RegisterPage from "./pages/users/RegisterPage";
+import ForgotPinPage from "./pages/users/ForgotPinPage";
 import HomeRedirect from "./pages/users/HomeRedirect";
 import ApplyPage from "./pages/users/ApplyPage";
 import AgreementPage from "./pages/users/AgreementPage";
@@ -29,69 +30,63 @@ import DeveloperDashboardPage from "./pages/developers/DeveloperDashboardPage";
 import DeveloperRequestsPage from "./pages/developers/DeveloperRequestsPage";
 import AdminLayout from "./layouts/AdminLayout";
 
-// Developer sub-pages (uncomment as each is built — Options 3–7)
-// import DeveloperPaymentsPage  from "./pages/developers/DeveloperPaymentsPage";
-// import DeveloperBorrowersPage from "./pages/developers/DeveloperBorrowersPage";
-// import DeveloperSupportPage   from "./pages/developers/DeveloperSupportPage";
-// import DeveloperSettingsPage  from "./pages/developers/DeveloperSettingsPage";
+import PaymentsPage  from "./pages/developers/PaymentsPage";
+import BorrowersPage from "./pages/developers/BorrowersPage";
+import SupportPage   from "./pages/developers/SupportPage";
+import SettingsPage  from "./pages/developers/SettingsPage";
 
 export default function App() {
   return (
     <BrowserRouter>
       <ToastProvider>
         <Routes>
-          {/* Public Pages */}
+          {/* ---------- Public Pages ---------- */}
           <Route path="/" element={<LandingPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/privacy" element={<PrivacyPolicyPage />} />
           <Route path="/terms" element={<TermsOfServicePage />} />
 
-          {/* Auth Pages (No Sidebar) */}
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
+          {/* ---------- Auth Pages (no sidebar) ---------- */}
+          <Route path="/login"      element={<LoginPage />} />
+          <Route path="/register"   element={<RegisterPage />} />
+          <Route path="/forgot-pin" element={<ForgotPinPage />} />
 
-          {/* Protected User App (With Sidebar) */}
+          {/* ---------- Protected User App (with sidebar) ---------- */}
           <Route element={<ProtectedRoute role="user" />}>
             <Route element={<UserLayout />}>
-              {/* /app renders ActiveLoanPage via HomeRedirect */}
               <Route path="/app" element={<HomeRedirect />} />
-
-              <Route path="/app/apply" element={<ApplyPage />} />
+              <Route path="/app/apply"     element={<ApplyPage />} />
               <Route path="/app/agreement" element={<AgreementPage />} />
-              <Route path="/app/waiting" element={<WaitingPage />} />
-              <Route path="/app/payout" element={<PayoutPage />} />
-
-              {/* These now match the sidebar links */}
-              <Route path="/app/loan" element={<MyLoanPage />} />
-              <Route path="/app/pay" element={<PayLoanPage />} />
-
-              <Route path="/app/history" element={<HistoryPage />} />
-              <Route path="/app/help" element={<HelpPage />} />
-              <Route path="/app/profile" element={<ProfilePage />} />
+              <Route path="/app/waiting"   element={<WaitingPage />} />
+              <Route path="/app/payout"    element={<PayoutPage />} />
+              <Route path="/app/loan"      element={<MyLoanPage />} />
+              <Route path="/app/pay"       element={<PayLoanPage />} />
+              <Route path="/app/history"   element={<HistoryPage />} />
+              <Route path="/app/help"      element={<HelpPage />} />
+              <Route path="/app/profile"   element={<ProfilePage />} />
             </Route>
           </Route>
 
-          {/* ============ Developer Routes ============ */}
-          {/* Login — /admin */}
+          {/* ---------- Developer Routes ---------- */}
+
+          {/* Login — /admin (public) */}
           <Route path="/admin" element={<DeveloperLoginPage />} />
 
           {/* Protected admin shell (sidebar + topbar + Outlet) */}
           <Route element={<ProtectedRoute role="developer" />}>
-            <Route
-              element={
-                // TODO: replace mock counts with a useDashboardCounts() hook
-                // (GET /stats/sidebar-counts) once the backend is live.
-                <AdminLayout counts={{ requests: 3, payments: 2, support: 2 }} />
-              }
-            >
-              <Route path="/admin/dashboard" element={<DeveloperDashboardPage />} />
-              <Route path="/admin/requests" element={<DeveloperRequestsPage />} />
-
-              {/* Options 3–7 — uncomment as each page is built */}
-              {/* <Route path="/admin/payments"  element={<DeveloperPaymentsPage />} /> */}
-              {/* <Route path="/admin/borrowers" element={<DeveloperBorrowersPage />} /> */}
-              {/* <Route path="/admin/support"   element={<DeveloperSupportPage />} /> */}
-              {/* <Route path="/admin/settings"  element={<DeveloperSettingsPage />} /> */}
+            <Route element={<AdminLayout />}>
+              <Route
+                path="/admin/dashboard"
+                element={<DeveloperDashboardPage />}
+              />
+              <Route
+                path="/admin/requests"
+                element={<DeveloperRequestsPage />}
+              />
+              <Route path="/admin/payments"  element={<PaymentsPage />} />
+              <Route path="/admin/borrowers" element={<BorrowersPage />} />
+              <Route path="/admin/support"   element={<SupportPage />} />
+              <Route path="/admin/settings"  element={<SettingsPage />} />
             </Route>
           </Route>
         </Routes>

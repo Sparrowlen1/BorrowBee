@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { 
-  Clock, 
-  Info, 
-  CheckCircle2, 
-  XCircle, 
-  FileText, 
+import {
+  Clock,
+  Info,
+  CheckCircle2,
+  XCircle,
+  FileText,
   X,
-  ArrowRight
+  ArrowRight,
 } from "lucide-react";
 import { useLoan } from "../../context/LoanContext";
-import { STATUS } from "../../utils/constants";
+import { loanApi } from "../../api/loanApi";
 
 const fmtKES = (n) => `KES ${Number(n || 0).toLocaleString("en-KE")}`;
 
@@ -20,12 +20,9 @@ export default function WaitingPage() {
   const [timeLeft, setTimeLeft] = useState(30 * 60);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const status = loan?.status || "PENDING";
-  const amount = loan?.amount || 5000;
-  const interest = loan?.interest || Math.round(amount * 0.15);
-  const totalToRepay = loan?.totalDue || amount + interest;
+  const status = loan?.status;
 
-  // Timer logic (only runs if status is PENDING)
+  // ---- Timer (only runs while PENDING) ----
   useEffect(() => {
     if (status !== "PENDING" || !loan?.createdAt) return;
 
@@ -42,12 +39,47 @@ export default function WaitingPage() {
     return () => clearInterval(interval);
   }, [loan?.createdAt, status]);
 
+  // ---- Auto-redirect on APPROVED ----
+  useEffect(() => {
+    if (status === "APPROVED") {
+      navigate("/app/payout", { replace: true });
+    }
+  }, [status, navigate]);
+
+  // ---- Poll the API while PENDING ----
+  useEffect(() => {
+    if (status !== "PENDING" || !loan?.id) return;
+    let stopped = false;
+
+    const poll = async () => {
+      try {
+        const loans = await loanApi.listLoans();
+        if (stopped) return;
+        const updated = loans.find((l) => l.id === loan.id);
+        if (!updated || updated.status === "PENDING") return;
+
+        if (updated.status === "APPROVED") {
+          navigate("/app/payout", { replace: true });
+        } else if (updated.status === "DISBURSED") {
+          navigate("/app/loan", { replace: true });
+        } else if (updated.status === "DECLINED") {
+          window.location.href = "/app";
+        }
+      } catch {}
+    };
+
+    poll();
+    const t = setInterval(poll, 5000);
+    return () => { stopped = true; clearInterval(t); };
+  }, [loan?.id, status, navigate]);
+
   const formatTime = (seconds) => {
     const m = Math.floor(seconds / 60);
     const s = seconds % 60;
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   };
 
+  // ---- Empty state ----
   if (!loan) {
     return (
       <div className="flex flex-col items-center justify-center h-[60vh] gap-4">
@@ -62,7 +94,11 @@ export default function WaitingPage() {
     );
   }
 
-  // Determine modal display info
+  // ---- Real values (loan exists here) ----
+  const amount       = Number(loan.amount ?? 0);
+  const interest     = Number(loan.interest ?? 0);
+  const totalToRepay = Number(loan.totalDue ?? 0);
+
   const getStatusDisplay = () => {
     switch (status) {
       case "PENDING":
@@ -109,9 +145,9 @@ export default function WaitingPage() {
 
   return (
     <div className="flex flex-col gap-6 max-w-[800px] mx-auto mt-4">
-      
+
       {/* Dynamic Main Card */}
-      <div 
+      <div
         className={`border rounded-xl p-6 flex flex-col items-center justify-center shadow-lg transition-colors duration-500 ${
           status === "PENDING" ? "bg-[#004D40] border-[#00BFA5]/30" :
           status === "APPROVED" ? "bg-[#00BFA5]/20 border-[#00BFA5]" :
@@ -152,6 +188,9 @@ export default function WaitingPage() {
         <p className="text-[#A9C4BE] text-sm m-0">
           Total to repay: {fmtKES(totalToRepay)}
         </p>
+        <p className="text-[#A9C4BE] text-xs m-0 mt-1">
+          Interest: {fmtKES(interest)}
+        </p>
       </div>
 
       {/* Action Buttons */}
@@ -164,7 +203,6 @@ export default function WaitingPage() {
           Check status
         </button>
 
-        {/* If Approved, prompt them to go to Payout */}
         {status === "APPROVED" && (
           <button
             onClick={() => navigate("/app/payout")}
@@ -175,7 +213,6 @@ export default function WaitingPage() {
           </button>
         )}
 
-        {/* If Disbursed, prompt them to view active loan */}
         {status === "DISBURSED" && (
           <button
             onClick={() => navigate("/app/loan")}
@@ -185,22 +222,31 @@ export default function WaitingPage() {
             <ArrowRight size={20} />
           </button>
         )}
+
+        {status === "DECLINED" && (
+          <button
+            onClick={() => navigate("/app/apply")}
+            className="w-full py-4 rounded-xl bg-[#FFB300] text-[#0F172A] font-extrabold text-lg hover:brightness-110 transition-colors flex items-center justify-center gap-2 shadow-lg"
+          >
+            Apply Again
+            <ArrowRight size={20} />
+          </button>
+        )}
       </div>
 
       {/* STATUS MODAL */}
       {isModalOpen && (
-        <div 
+        <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
           onClick={() => setIsModalOpen(false)}
         >
-          <div 
+          <div
             className="bg-[#0B2A25] border border-white/10 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Modal Header */}
             <div className="flex justify-between items-center p-4 border-b border-white/10">
               <h3 className="font-extrabold text-lg m-0">Application Status</h3>
-              <button 
+              <button
                 onClick={() => setIsModalOpen(false)}
                 className="text-[#A9C4BE] hover:text-white transition-colors"
               >
@@ -208,7 +254,6 @@ export default function WaitingPage() {
               </button>
             </div>
 
-            {/* Modal Body */}
             <div className="p-6 flex flex-col items-center text-center gap-3">
               <div className="p-3 bg-white/5 rounded-full mb-2">
                 {statusDisplay.icon}
@@ -219,14 +264,13 @@ export default function WaitingPage() {
               <p className="text-[#A9C4BE] text-sm leading-relaxed m-0">
                 {statusDisplay.desc}
               </p>
-              
+
               <div className="w-full bg-white/5 rounded-lg p-3 mt-4 border border-white/10 flex justify-between">
                 <span className="text-[#A9C4BE] text-sm">Loan ID</span>
                 <span className="text-white font-mono text-sm">{loan.id}</span>
               </div>
             </div>
 
-            {/* Modal Footer */}
             <div className="p-4 border-t border-white/10 flex justify-end">
               <button
                 onClick={() => setIsModalOpen(false)}
