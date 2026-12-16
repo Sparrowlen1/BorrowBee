@@ -11,24 +11,50 @@ export default function AgreementPage() {
   const { state } = useLocation();
   const { borrower } = useUserAuth();
   const { create, loading } = useLoan();
-  
-  const amount = state?.amount ?? 5000;
-  const interest = Math.round(amount * INTEREST_RATE);
-  const total = amount + interest;
 
-  const [guarantor, setGuarantor] = useState({ 
-    name: "", 
-    id: "", 
+  const [guarantor, setGuarantor] = useState({
+    name: "",
+    idNumber: "",
     phone: "",
-    relationship: "Family" 
+    relationship: "Family",
   });
   const [file, setFile] = useState(null);
   const [agree, setAgree] = useState(false);
   const [err, setErr] = useState("");
 
+  // ---- No amount → the user landed here without going through Apply ----
+  const rawAmount = Number(state?.amount ?? 0);
+  if (!rawAmount || rawAmount <= 0) {
+    return (
+      <div className="w-full max-w-[640px] mx-auto mt-8 flex flex-col items-center gap-4 text-center py-16">
+        <FileText size={48} className="text-[#A9C4BE] opacity-50" />
+        <div>
+          <h2 className="text-xl font-extrabold m-0">No application in progress</h2>
+          <p className="text-[#A9C4BE] text-sm mt-1 m-0">
+            Start a new application to choose your amount and upload your documents.
+          </p>
+        </div>
+        <button
+          onClick={() => navigate("/app/apply")}
+          className="min-h-11 rounded-xl bg-[#FFB300] text-[#0F172A] font-extrabold px-6"
+        >
+          Start a new application
+        </button>
+      </div>
+    );
+  }
+
+  const amount   = rawAmount;
+  const interest = Math.round(amount * INTEREST_RATE);
+  const total    = amount + interest;
+
   async function submit(e) {
     e.preventDefault();
-    if (!guarantor.name || !guarantor.id || !guarantor.phone) {
+
+    if (!borrower) {
+      return setErr("Please sign in again to continue.");
+    }
+    if (!guarantor.name.trim() || !guarantor.idNumber.trim() || !guarantor.phone.trim()) {
       return setErr("Please fill in all guarantor details.");
     }
     if (!file) {
@@ -37,31 +63,46 @@ export default function AgreementPage() {
     if (!agree) {
       return setErr("You must agree to the terms to continue.");
     }
-    
+
     setErr("");
     try {
-      await create({ 
-        idNumber: borrower?.idNumber || "00000000", 
-        name: borrower?.name || "Borrower", 
-        amount, 
-        phone: "", 
-        guarantor 
+      // Encode the uploaded PDF/image as a data URL — same shape ApplyPage sends.
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
       });
+
+      await create({
+        borrowerName: borrower.name,
+        idNumber:     borrower.idNumber,
+        phone:        borrower.phone || "",
+        amount,
+        guarantor: {
+          name:         guarantor.name.trim(),
+          idNumber:     guarantor.idNumber.trim(),
+          phone:        guarantor.phone.trim(),
+          relationship: guarantor.relationship.trim() || "—",
+        },
+        agreementUrl: dataUrl,
+      });
+
       toast.success("Agreement submitted. The lender has been notified.");
       navigate("/app/waiting");
     } catch (e) {
-      setErr(e.message);
+      setErr(e.message || "Could not submit. Please try again.");
     }
   }
 
   return (
     <div className="w-full max-w-[1100px] mt-2 pb-10">
-      
+
       <form onSubmit={submit} className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-5 items-start">
-        
+
         {/* Left Column: Guarantor Form & Upload */}
         <div className="flex flex-col gap-5">
-          
+
           {/* Guarantor Details Card */}
           <div className="bg-[#111A17] border border-white/5 rounded-[24px] p-6 md:p-8 flex flex-col gap-5">
             <div>
@@ -74,7 +115,7 @@ export default function AgreementPage() {
                 <label className="text-[14px] font-semibold text-white block mb-2">Full Name</label>
                 <input
                   type="text"
-                  placeholder="e.g. Paul Mwangi"
+                  placeholder="Guarantor's full name"
                   value={guarantor.name}
                   onChange={(e) => setGuarantor({ ...guarantor, name: e.target.value })}
                   className="w-full h-12 rounded-xl border border-white/20 bg-transparent px-4 text-white placeholder-white/30 text-[15px] focus:outline-none focus:border-brand-accent transition-colors"
@@ -85,10 +126,10 @@ export default function AgreementPage() {
                 <label className="text-[14px] font-semibold text-white block mb-2">ID Number</label>
                 <input
                   type="text"
-                  placeholder="e.g. 87654321"
+                  placeholder="Guarantor's ID number"
                   inputMode="numeric"
-                  value={guarantor.id}
-                  onChange={(e) => setGuarantor({ ...guarantor, id: e.target.value })}
+                  value={guarantor.idNumber}
+                  onChange={(e) => setGuarantor({ ...guarantor, idNumber: e.target.value })}
                   className="w-full h-12 rounded-xl border border-white/20 bg-transparent px-4 text-white placeholder-white/30 text-[15px] focus:outline-none focus:border-brand-accent transition-colors"
                 />
               </div>
@@ -134,14 +175,15 @@ export default function AgreementPage() {
               <p className="text-[14px] text-[#A9C4BE]">Download the template, fill it in, and upload the signed PDF.</p>
             </div>
 
-            <button 
-              type="button"
-              onClick={() => toast.info("Agreement template downloading...")} 
+            <a
+              href="/BorrowBee-Loan-Agreement.pdf"
+              download="BorrowBee-Agreement-Blank.pdf"
               className="h-[46px] w-fit px-5 rounded-xl border border-[#00BFA5]/40 text-white font-bold text-[14px] flex items-center gap-2 hover:bg-[#00BFA5]/10 transition-colors"
+              onClick={() => toast.success("Downloaded. Fill, sign, and upload.")}
             >
               <FileText size={18} />
               Download blank template (PDF)
-            </button>
+            </a>
 
             <label className="border-2 border-dashed border-white/20 rounded-2xl p-8 flex flex-col items-center justify-center gap-3 cursor-pointer hover:bg-white/[0.02] transition-colors mt-2">
               <div className="w-12 h-12 rounded-full bg-[#00BFA5]/10 text-[#00BFA5] flex items-center justify-center">
@@ -155,30 +197,29 @@ export default function AgreementPage() {
                   PDF, JPG, or PNG (Max 5MB)
                 </span>
               </div>
-              <input 
-                type="file" 
+              <input
+                type="file"
                 accept=".pdf,.jpg,.jpeg,.png"
-                onChange={(e) => setFile(e.target.files[0])} 
-                className="hidden" 
+                onChange={(e) => setFile(e.target.files[0])}
+                className="hidden"
               />
             </label>
           </div>
-
         </div>
 
         {/* Right Column: Loan Summary & Submit */}
         <div className="flex flex-col gap-5">
-          
+
           {/* Summary Card */}
           <div className="bg-[#111A17] border border-white/5 rounded-[24px] p-6 md:p-8 flex flex-col gap-4">
             <h2 className="text-[18px] font-extrabold text-white mb-2">Loan summary</h2>
-            
+
             <div className="flex justify-between items-center text-[15px]">
               <span className="text-[#A9C4BE]">Amount</span>
               <b className="text-white font-extrabold">{K(amount)}</b>
             </div>
             <div className="flex justify-between items-center text-[15px]">
-              <span className="text-[#A9C4BE]">Interest (15%)</span>
+              <span className="text-[#A9C4BE]">Interest ({Math.round(INTEREST_RATE * 100)}%)</span>
               <b className="text-white font-extrabold">{K(interest)}</b>
             </div>
             <div className="flex justify-between items-center text-[15px] mt-2">
@@ -189,26 +230,26 @@ export default function AgreementPage() {
               <span className="text-[#A9C4BE]">Repay within</span>
               <b className="text-white font-extrabold">30 days</b>
             </div>
-            
+
             <div className="h-px w-full bg-white/10 my-2" />
-            
+
             <label className="flex items-start gap-3 cursor-pointer">
-              <input 
-                type="checkbox" 
+              <input
+                type="checkbox"
                 checked={agree}
                 onChange={(e) => setAgree(e.target.checked)}
-                className="w-5 h-5 accent-[#00BFA5] mt-0.5 rounded" 
+                className="w-5 h-5 accent-[#00BFA5] mt-0.5 rounded"
               />
               <span className="text-[13px] text-[#A9C4BE] leading-relaxed">
-                I confirm the details provided are correct and I agree to the 15% flat interest terms.
+                I confirm the details provided are correct and I agree to the {Math.round(INTEREST_RATE * 100)}% flat interest terms.
               </span>
             </label>
 
             {err && <p className="text-red-400 text-sm font-semibold mt-2">{err}</p>}
 
-            <button 
-              type="submit" 
-              disabled={loading} 
+            <button
+              type="submit"
+              disabled={loading}
               className="mt-4 h-[52px] w-full rounded-xl bg-[#FFB300] text-[#004D40] font-extrabold text-[15px] hover:bg-yellow-400 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
             >
               <CheckCircle2 size={18} />

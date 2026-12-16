@@ -89,7 +89,7 @@ export default function LoginPage({ isLanding = false }) {
           <button
             type="button"
             className="text-brand-secondary font-semibold hover:underline"
-            onClick={() => alert("Contact support to reset your PIN.")}
+            onClick={() => navigate("/forgot-pin")}
           >
             Forgot PIN?
           </button>
